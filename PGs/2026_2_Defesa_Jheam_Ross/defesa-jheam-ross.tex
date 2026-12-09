@@ -1,0 +1,523 @@
+% Defesa de TCC: JSERD Monitoring: An External Tool for Editorial Oversight in OJS
+\documentclass[aspectratio=169,t,xcolor={table},hyperref={pdfusetitle}]{beamer}
+\usepackage[brazilian]{babel}
+\usetheme{NEMO}
+\urlstyle{same}
+\graphicspath{{nemo/}{../2026_2_SBC_Jheam_Ross/}}
+
+\title{JSERD Monitoring: An External Tool for Editorial Oversight in OJS}
+\author{Jheam Storch Ross}
+\hypersetup{pdftitle={JSERD Monitoring: An External Tool for Editorial Oversight in OJS -- Defesa de TCC},
+  pdfauthor={Jheam Storch Ross}}
+
+% Termos do artigo mantidos em inglês.
+\newcommand{\assoc}{\en{associate editor}}
+\newcommand{\assocs}{\en{associate editors}}
+\newcommand{\tool}{\en{JSERD Monitoring tool}}
+
+% Componente da arquitetura: nome e descrição.
+\newcommand{\cmp}[2]{\textbf{#1}\\[-1pt]{\nemocaption\color{nemo-dark-gray}#2}}
+
+% Título de coluna: rótulo em olive e um filete abaixo.
+\newcommand{\colhead}[2][nemo-mint]{{\nemobodyemph\color{nemo-olive}#2\par}%
+  \vskip 2pt{\color{#1}\hrule height 3\nemopx}\vskip 6pt}
+
+% Badge de um finding, como na work list.
+\newcommand{\badge}[1]{\tcbox[on line,colback=white,colframe=nemo-olive,boxrule=.5pt,arc=3pt,
+  left=3pt,right=3pt,top=1pt,bottom=1pt,fontupper=\nemotable\color{nemo-ink}]{#1}}
+
+% Caixas dos diagramas: retas (radius-none).
+\tikzset{
+  box/.style={draw=nemo-olive,fill=nemo-mint-soft,line width=.6pt,align=center,
+    inner sep=3pt,font=\nemobodysmall,text=nemo-ink},
+  arr/.style={-{Stealth[length=1.8mm]},draw=nemo-dark-gray,line width=.7pt},
+  biarr/.style={{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]},draw=nemo-dark-gray,line width=.7pt},
+  lbl/.style={font=\nemocaption,text=nemo-dark-gray,inner sep=1.5pt,align=center},
+}
+
+\begin{document}
+
+% ======================================================================= Capa
+{\nemobackground{cover-pattern}
+\begin{frame}[plain]
+\begin{nemocanvas}
+  \node[anchor=north west,text width=380\nemopx,align=left,inner sep=0pt,
+    font=\nemocovertitle,text=nemo-ink] at (540,90)
+    {JSERD Monitoring: An External Tool for Editorial Oversight in OJS};
+  \node[anchor=north west,inner sep=0pt,font=\nemobody,text=nemo-brand] at (540,262)
+    {Jheam Storch Ross};
+  \node[anchor=north west,text width=270\nemopx,align=left,inner sep=0pt,
+    font=\nemobodysmall,text=nemo-text] at (540,296)
+    {\textbf{Orientadora:}\\Monalessa P. Barcellos};
+  \node[anchor=north west,text width=280\nemopx,align=left,inner sep=0pt,
+    font=\nemocovermeta,text=nemo-text] at (540,406)
+    {Trabalho de Conclusão de Curso\\
+     Departamento de Informática\\
+     Centro Tecnológico\\
+     Universidade Federal do Espírito Santo};
+  \node[anchor=north west,inner sep=0pt] at (828,273)
+    {\includegraphics[width=91\nemopx]{ufes-logo}};
+  \node[anchor=north west,inner sep=0pt] at (828,399)
+    {\includegraphics[width=99\nemopx]{nemo-logo}};
+\end{nemocanvas}
+\end{frame}
+}
+
+% ==================================================================== Sumário
+\begin{frame}{Sumário}
+\begin{itemize}
+  \item Introdução
+  \item Fundamentação
+  \item Requisitos e Arquitetura
+  \item Funcionalidades
+  \item Demonstração
+  \item Trabalhos Relacionados
+  \item Considerações Finais
+\end{itemize}
+\end{frame}
+
+% ================================================================= Introdução
+\begin{frame}{Introdução: Contexto}
+\begin{itemize}
+  \item Em periódicos científicos, editores selecionam os manuscritos, enviam a revisores e acompanham a revisão por pares para que ela termine em tempo hábil \nemocite{Kelly et al., 2014}
+  \item \term{Open Journal Systems (OJS)} sistema de código aberto para gestão e publicação de periódicos \nemocite{Willinsky, 2005}
+  \begin{itemize}
+    \item Registra o trabalho de editores, revisores e autores \nemocite{PKP, 2020a}
+    \item Os registros não eliminam a necessidade de acompanhar prazos e situações que exigem ação editorial
+  \end{itemize}
+  \item \term{Journal of Software Engineering Research and Development (JSERD)} periódico internacional da SBC e da Comissão Especial de Engenharia de Software (CEES) \nemocite{JSERD, 2026}
+  \begin{itemize}
+    \item Usa o OJS 3.2.1, em uma instalação administrada pela SBC
+  \end{itemize}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Introdução: Papéis no JSERD}
+\vskip 2pt
+\centering
+\begin{tikzpicture}[nemo canvas,
+  role/.style={box,minimum width=158\nemopx,minimum height=44\nemopx,font=\nemobodysmall\bfseries},
+  desc/.style={lbl,font=\nemobodysmall,text=nemo-text,text width=150\nemopx,anchor=north}]
+  \node[role] (au) at (0,0) {Autores};
+  \node[role,fill=nemo-mint] (ce) at (176,0) {Editoras-chefes};
+  \node[role] (ae) at (352,0) {\en{Associate editor}};
+  \node[role] (rv) at (528,0) {Revisores};
+  \node[role] (ce2) at (704,0) {Copyeditor};
+  \draw[arr] (au) -- (ce);
+  \draw[arr] (ce) -- (ae);
+  \draw[arr] (ae) -- (rv);
+  \node[lbl,font=\nemobodysmall\itshape,anchor=south] at (704,-26) {após o aceite};
+  \node[desc] at (0,34) {Submetem o artigo};
+  \node[desc] at (176,34) {Fazem a triagem inicial e atribuem o artigo a um \assoc};
+  \node[desc] at (352,34) {Convida revisores e conduz a avaliação do artigo};
+  \node[desc] at (528,34) {Avaliam e recomendam aceite, recusa ou modificações};
+  \node[desc] at (704,34) {Recebe cada artigo aceito e cuida dele até a publicação};
+\end{tikzpicture}
+\vskip 20pt
+\begin{nemocallout}[width=.8\linewidth]{}
+As editoras-chefes gerenciam a avaliação e a publicação de todos os artigos.
+Por isso, precisam de uma visão de todas as submissões do periódico.
+\end{nemocallout}
+\end{frame}
+
+\begin{frame}{Introdução: Problema}
+\begin{itemize}
+  \item \term{Planilha} para contornar limitações do OJS, as editoras-chefes acompanhavam todas as submissões em uma planilha. Isso consumia tempo e esforço que poderiam ser aproveitados pelo corpo editorial
+  \item \term{Mensagens do OJS} pouco expressivas e muitas vezes despercebidas pelos destinatários, o que levava a um acompanhamento manual
+  \item \term{Interface do OJS 3.2} não destaca convites sem resposta nem outros casos que exigem ação. Na instalação do JSERD, o OJS não envia avisos de prazos ou pendências, assim, revisores e \assocs\ perdem prazos, e a avaliação demora mais
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Introdução: Demandas das Editoras-Chefes}
+As editoras-chefes pediram uma solução complementar ao OJS. Ela deve enviar e-mails automáticos e ajudar a acompanhar as submissões que precisam de atenção.
+\vskip 14pt
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\colhead{Continuam no OJS}
+\begin{itemize}
+  \item \textbf{\color{nemo-ink}\en{Associate editors}}\\
+    Devem saber das respostas a convites, das avaliações e das versões revisadas.
+  \item \textbf{\color{nemo-ink}Revisores}\\
+    Devem receber lembretes antes dos prazos e um aviso quando a avaliação atrasa.
+\end{itemize}
+\column{.47\textwidth}
+\colhead[nemo-brand-deep]{Usam o \en{dashboard}}
+\begin{itemize}
+  \item \textbf{\color{nemo-ink}Editoras-chefes}\\
+    Devem receber em intervalos regulares a lista das submissões que precisam de atenção. Um exemplo é a submissão sem editor.
+  \item São as únicas usuárias do \en{dashboard}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Introdução: Objetivo}
+\begin{nemocallout}{Objetivo Geral}
+Desenvolver uma ferramenta externa ao OJS que apoie o monitoramento do fluxo editorial do JSERD por meio da identificação de eventos e prazos, do envio de notificações e da consolidação de informações.
+\end{nemocallout}
+\vskip 4pt
+\term{Resultado} \en{the JSERD Monitoring tool}
+\begin{itemize}
+  \item Envia notificações por e-mail a editores e revisores, com modelos próprios, só para os eventos que as editoras-chefes escolheram
+  \item Mostra as pendências de cada submissão em um \en{dashboard}
+  \item Envia às editoras-chefes um resumo editorial periódico por e-mail
+\end{itemize}
+\vskip 2pt
+\nemocaption Código-fonte e material suplementar: \url{https://github.com/srjheam/jserd-monitoring}
+\end{frame}
+
+% ============================================================== Fundamentação
+\begin{frame}{Fundamentação: Fluxo Editorial no OJS 3.2}
+\vskip 4pt
+\centering
+\begin{tikzpicture}[nemo canvas,
+  stage/.style={box,minimum width=196\nemopx,minimum height=34\nemopx,font=\nemobodysmall\bfseries},
+  sdesc/.style={lbl,text width=190\nemopx,anchor=north,font=\nemotable}]
+  \node[stage] (s1) at (0,0) {\en{Submission}};
+  \node[stage,fill=nemo-mint] (s2) at (222,0) {\en{Review}};
+  \node[stage] (s3) at (444,0) {\en{Copyediting}};
+  \node[stage] (s4) at (666,0) {\en{Production}};
+  \draw[arr] (s1)--(s2); \draw[arr] (s2)--(s3); \draw[arr] (s3)--(s4);
+  \node[sdesc] at (0,22) {Envio à avaliação ou recusa sem avaliação (\en{desk decision})};
+  \node[sdesc] at (222,22) {Revisão por pares e modificações dos autores};
+  \node[sdesc] at (444,22) {O copyeditor melhora a formatação do texto aceito};
+  \node[sdesc] at (666,22) {O texto editado vira os arquivos publicados};
+\end{tikzpicture}
+\vskip 12pt
+\begin{tikzpicture}[nemo canvas,
+  st/.style={box,minimum height=40\nemopx,text width=150\nemopx,font=\nemotable},
+  stb/.style={st,font=\nemotable\bfseries}]
+  \node[anchor=west,inner sep=0pt,font=\nemobodysmall\bfseries,text=nemo-olive] at (-78,-56)
+    {Dentro da etapa \en{Review}: rodadas de avaliação};
+  \node[stb] (inv) at (0,0) {Convite ao revisor\\\mdseries prazo de resposta};
+  \node[stb] (rev) at (226,0) {Avaliação\\\mdseries prazo de avaliação};
+  \node[stb,fill=nemo-mint] (dec) at (452,0) {Decisão do editor};
+  \node[st] (acc) at (680,-56) {Aceite};
+  \node[st] (rej) at (680,0) {Recusa};
+  \node[st,text width=196\nemopx] (req) at (680,62) {Pedido de modificações\\\en{revisions requested} ou\\\en{resubmit for review}};
+  \node[st] (ver) at (452,104) {Versão revisada dos autores};
+  \draw[arr] (inv) -- node[lbl,above]{aceite} (rev);
+  \draw[arr] (rev) -- node[lbl,above]{avaliações} (dec);
+  \draw[arr] (dec.east) -- (acc.west);
+  \draw[arr] (dec.east) -- (rej.west);
+  \draw[arr] (dec.east) -- (req.west);
+  \draw[arr] (req.south) |- (ver.east);
+  \draw[arr] (ver.west) -| node[lbl,pos=.25,below]{nova rodada} (inv.south);
+\end{tikzpicture}
+\end{frame}
+
+% ======================================================== Requisitos e regras
+\begin{frame}{Requisitos: Requisitos Funcionais}
+\begin{tcbraster}[raster columns=2,raster equal height=rows,raster column skip=10pt,raster row skip=6pt,
+  raster before skip=4pt,raster after skip=0pt]
+\begin{nemobox}{Base}
+\textbf{\color{nemo-ink}FR01:} coleta periódica dos dados do OJS\\[2pt]
+\textbf{\color{nemo-ink}FR06:} um modelo de e-mail para cada tipo de mensagem
+\end{nemobox}
+\begin{nemobox}{\en{Associate editor}}
+\textbf{\color{nemo-ink}FR02:} respostas a convites, convites expirados, avaliações enviadas, rodadas concluídas e versões revisadas
+\end{nemobox}
+\begin{nemobox}{Revisores}
+\textbf{\color{nemo-ink}FR03:} lembretes dois dias antes dos prazos e aviso de atraso
+\end{nemobox}
+\begin{nemobox}[colback=nemo-mint,colframe=nemo-mint]{Editoras-chefes}
+\textbf{\color{nemo-ink}FR04:} submissões que precisam de atenção\\
+\textbf{\color{nemo-ink}FR05:} resumo editorial periódico\\
+\textbf{\color{nemo-ink}FR07:} curadoria (notas, conferências, silenciamento, marcas de em dia)\\
+\textbf{\color{nemo-ink}FR08:} aviso de submissão sem copyeditor
+\end{nemobox}
+\end{tcbraster}
+\end{frame}
+
+\begin{frame}{Requisitos: Requisitos Não Funcionais}
+\vskip 2pt
+\begingroup\nemobody\renewcommand{\arraystretch}{1.5}%
+\begin{tabularx}{\textwidth}{@{\hskip 4pt}p{68\nemopx}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{190\nemopx}@{}}
+\nemoheader \textbf{\color{nemo-ink}ID} & \textbf{\color{nemo-ink}A ferramenta deve\ldots} & \textbf{\color{nemo-ink}Categoria} \\
+NFR01 & funcionar com o OJS 3.2.1 sem alterar o OJS ou os seus dados. & Interoperabilidade \\\midrule
+NFR02 & dar acesso ao \en{dashboard} só a contas de editoras-chefes. & Segurança \\\midrule
+NFR03 & não enviar a mesma notificação duas vezes. & Confiabilidade \\\midrule
+NFR04 & enviar e-mails em inglês e mostrar o \en{dashboard} em inglês e português. & Usabilidade \\\midrule
+NFR05 & rodar em contêineres Docker em um único servidor. & Portabilidade \\\bottomrule
+\end{tabularx}
+\endgroup
+\end{frame}
+
+\begin{frame}{Requisitos: Regras de Monitoramento}
+Cada regra é uma condição sobre os dados do OJS e diz o que a ferramenta faz.
+\vskip 4pt
+\begin{nemocallout}[top=5pt,bottom=5pt]{Exemplo: lembrete dois dias antes do prazo}
+O OJS guarda o prazo de resposta de um convite, mas não diz que o revisor deve receber um lembrete dois dias antes.\\[2pt]
+\textbf{R6:} convite sem resposta e prazo a dois dias ou menos -> lembrete ao revisor.
+\end{nemocallout}
+\vskip 4pt
+\begin{tcbraster}[raster columns=2,raster equal height,raster column skip=10pt,raster before skip=4pt,raster after skip=0pt]
+\begin{nemobox}{Notificação}
+E-mail enviado uma vez a cada destinatário quando ocorre um evento ou um prazo se aproxima ou passa. Evento é cada mudança entre duas coletas.
+\end{nemobox}
+\begin{nemobox}{\en{Finding}}
+Diz que uma submissão precisa da atenção de uma editora-chefe. Fica aberto enquanto a condição vale e aparece no resumo editorial e no \en{dashboard}.
+\end{nemobox}
+\end{tcbraster}
+\end{frame}
+
+\begin{frame}{Requisitos: Regras R1 a R17}
+\begin{tcbraster}[raster columns=2,raster equal height,raster column skip=10pt,raster before skip=2pt,raster after skip=0pt]
+\begin{nemobox}{Notificações (R1 a R8)}
+\textbf{\color{nemo-ink}Ao \assoc\ (FR02)}\\[2pt]
+R1: resposta a um convite\\
+R2: convite sem resposta após o prazo\\
+R3: avaliação enviada\\
+R4: rodada concluída\\
+R5: versão revisada\\[6pt]
+\textbf{\color{nemo-ink}Ao revisor (FR03)}\\[2pt]
+R6 e R7: lembretes dois dias antes dos prazos de resposta e de avaliação\\
+R8: avaliação atrasada
+\end{nemobox}
+\begin{nemobox}{\en{Findings} (R9 a R17)}
+\textbf{\color{nemo-ink}Às editoras-chefes (FR04 e FR05)}\\[3pt]
+\begin{tabular}{@{}l@{\hskip 6pt}l@{}}
+R9 & \badge{No reviewer}\\[1pt]
+R10 & \badge{Review overdue}\\[1pt]
+R11 & \badge{Revision missing}\\[1pt]
+R12 & \badge{No editor}\\[1pt]
+R13 & \badge{No decision}\\[1pt]
+R14 & \badge{Revision received}\\[1pt]
+R15 & \badge{Desk decision pending}\\[1pt]
+R16 & \badge{No copyeditor} e notificação (FR08)\\[1pt]
+R17 & \badge{Invitation overdue}
+\end{tabular}
+\end{nemobox}
+\end{tcbraster}
+\end{frame}
+
+% ================================================================ Arquitetura
+\begin{frame}{Arquitetura: Decisões de Projeto}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\colhead{Acesso ao OJS}
+\textbf{\color{nemo-ink}1. Fora do OJS e só leitura}\par
+A SBC administra a instalação do OJS. As contas das editoras-chefes não podem instalar \en{plugins} nem criar papéis (NFR01).\par
+\vskip 12pt
+\textbf{\color{nemo-ink}2. Três fontes do OJS}\par
+Nenhuma interface do OJS fornece todos os dados das regras. A ferramenta lê os relatórios, a API REST e a página de participantes (FR01).
+\column{.47\textwidth}
+\colhead{Detecção e envio}
+\textbf{\color{nemo-ink}3. Comparação de \en{snapshots}}\par
+Cada coleta mostra só o estado atual. Um evento é uma mudança entre dois estados. A ferramenta compara cada \en{snapshot} com o anterior \nemocite{Labio; Garcia-Molina, 1996}.\par
+\vskip 12pt
+\textbf{\color{nemo-ink}4. Registro antes do envio}\par
+A ferramenta registra cada notificação antes de enviá-la. Uma detecção repetida não gera uma segunda notificação (NFR03).
+\end{columns}
+\end{frame}
+
+{\nemobackground{content-footer}
+\begin{frame}{Arquitetura: Componentes}
+\vskip -4pt
+\centering
+\begin{tikzpicture}[nemo canvas,
+  comp/.style={box,text width=196\nemopx,minimum height=54\nemopx,inner sep=2pt,font=\nemobodysmall},
+  person/.pic={\draw[nemo-dark-gray,line width=.7pt,fill=white] (0,-14) circle (4.5);
+    \draw[nemo-dark-gray,line width=.7pt] (0,-9.5)--(0,3) (-8,-5)--(8,-5) (0,3)--(-6,13) (0,3)--(6,13);}]
+  \node[comp,fill=white,dashed,draw=nemo-dark-gray] (ojs) at (0,0) {\cmp{OJS do JSERD}{relatórios, API REST, participantes}};
+  \node[comp,fill=nemo-mint] (web) at (330,0) {\cmp{Dashboard}{Next.js, no navegador}};
+  \node[comp,fill=white,dashed,draw=nemo-dark-gray] (smtp) at (660,0) {\cmp{Servidor SMTP}{\en{relay} externo de e-mail}};
+  \pic at (165,0) {person}; \node[lbl,below] at (165,15) {Editora-chefe};
+  \pic at (495,0) {person}; \node[lbl,below] at (495,15) {Destinatários};
+  \node[comp] (collect) at (0,126) {\cmp{Collector}{três fontes do OJS}};
+  \node[comp] (api) at (330,126) {\cmp{Dashboard API}{arquivos e dados da curadoria}};
+  \node[comp] (mail) at (660,126) {\cmp{Email delivery}{Email worker, resumo editorial}};
+  \node[comp] (process) at (0,248) {\cmp{Processor}{comparação de \en{snapshots}}};
+  \node[comp] (db) at (330,248) {\cmp{Database}{PocketBase e SQLite}};
+  \node[comp] (find) at (660,248) {\cmp{Finding evaluator}{regras R9 a R17}};
+  \begin{scope}[on background layer]
+    \node[fit=(collect)(process)(find)(mail),inner sep=8\nemopx,draw=nemo-brand-deep,
+      fill=nemo-rule-gray!35,line width=.6pt,
+      label={[font=\nemocaption\bfseries,text=nemo-olive,inner sep=2pt]below:Servidor: Go e PocketBase}] {};
+  \end{scope}
+  \draw[arr] (180,-2) -- (web.west);
+  \draw[arr] (smtp.west) -- (510,-2);
+  \draw[arr] (ojs) -- node[lbl,right,pos=.35]{dados do OJS} (collect);
+  \draw[arr] (collect) -- node[lbl,right]{modelo interno} (process);
+  \draw[biarr] (process) -- node[lbl,below]{\en{snapshots}, eventos,\\notificações} (db);
+  \draw[biarr] (db) -- node[lbl,below]{\en{snapshot},\\\en{findings}} (find);
+  \draw[biarr] (api) -- node[lbl,left]{\en{findings}, dados\\da curadoria} (db);
+  \draw[biarr] (db.north east) -- node[lbl,above,sloped]{e-mails, \en{findings}} (mail.south west);
+  \draw[arr] (mail) -- node[lbl,right,pos=.35]{e-mails} (smtp);
+  \draw[biarr] (web) -- node[lbl,right,pos=.35]{HTTPS, Caddy} (api);
+\end{tikzpicture}
+\vskip -6pt
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\nemobodysmall\textbf{\color{nemo-olive}Ciclo}\par
+Roda a cada hora por padrão. Coleta os dados do OJS e cria as notificações e os \en{findings}.
+\column{.48\textwidth}
+\nemobodysmall\textbf{\color{nemo-olive}Email worker, fora do ciclo}\par
+Roda a cada minuto. Envia por SMTP as notificações pendentes e registra o resultado.
+\end{columns}
+\end{frame}
+}
+
+\begin{frame}{Arquitetura: Sem Notificações Duplicadas}
+Dois mecanismos implementam a decisão 4 e evitam notificações duplicadas (NFR03).
+\vskip 14pt
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\colhead{1. Chave única por evento}
+{\nemobodysmall\color{nemo-olive}\en{Idempotent Receiver} (Hohpe; Woolf, 2026)}
+\begin{itemize}
+  \item A chave vem do tipo, da entidade e da ocorrência do evento. Para um prazo, ela inclui o próprio prazo.
+  \item O banco de dados não aceita chaves repetidas. Uma segunda detecção não cria um novo evento.
+\end{itemize}
+\column{.47\textwidth}
+\colhead{2. Registro antes do envio}
+{\nemobodysmall\color{nemo-olive}\en{Transactional Outbox} (Richardson, 2026)}
+\begin{itemize}
+  \item Uma transação cria a notificação e um registro de e-mail para cada destinatário.
+  \item Isso acontece antes de qualquer contato com o servidor SMTP.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ============================================================ Funcionalidades
+\begin{frame}{Funcionalidades: Exemplo}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{itemize}
+  \item \term{Início} o Revisor A aceitou o convite e enviou a avaliação. O Revisor B não respondeu, e o prazo de resposta está a dois dias
+  \item \term{Dia 0} lembrete ao Revisor B (R6), com o prazo e um link para a submissão no OJS
+  \item \term{Dia 2} o prazo passa sem resposta, e o \assoc\ recebe uma notificação (R2)
+  \begin{itemize}
+    \item A rodada tem só um revisor ativo
+    \item \en{Findings}: \en{No reviewer} (R9) e \en{Invitation overdue} (R17)
+  \end{itemize}
+\end{itemize}
+\column{.47\textwidth}
+\vskip 14pt
+\centering
+\fcolorbox{nemo-rule-gray}{white}{\includegraphics[width=.95\linewidth]{fig-email-reminder}}
+\nemofigcaption{Lembrete ao revisor (R6). Dados fictícios. O Revisor B é Bruno Martins.}
+\end{columns}
+\end{frame}
+
+{\nemobackground{content-footer}
+\begin{frame}{Demonstração}
+\vskip 4pt
+\centering
+\begin{tikzpicture}
+  \draw[nemo-brand-deep,dashed,line width=1pt] (0,0) rectangle (.92\linewidth,.66\textheight);
+  \node[font=\nemoslidetitle,text=nemo-brand-deep] at (.46\linewidth,.33\textheight) {DEMO};
+\end{tikzpicture}
+\end{frame}
+}
+
+\begin{frame}{Funcionalidades: Resumo Editorial}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\vskip 4pt
+\centering
+\fcolorbox{nemo-rule-gray}{white}{\includegraphics[width=.95\linewidth]{fig-email-summary}}
+\nemofigcaption{Resumo anterior ao exemplo. Dados fictícios.}
+\column{.45\textwidth}
+\setbeamerfont{itemize/enumerate body}{size=\nemobodysmall}%
+\setbeamerfont{itemize/enumerate subbody}{size=\nemobodysmall}%
+\begin{itemize}
+  \item Só as editoras-chefes recebem. Por padrão, sai toda segunda-feira.
+  \item O envio ocorre pelo servidor SMTP no fim do ciclo em que o agendamento vence.
+  \item Lista cada submissão com \en{findings} abertos e um link para o OJS.
+  \item Cada \en{finding} traz descrição, responsável sugerido, contato e prazo, se houver.
+  \item Submissões silenciadas ou marcadas como em dia ficam fora do resumo.
+  \begin{itemize}
+    \item Editores e revisores continuam recebendo as suas notificações.
+  \end{itemize}
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ===================================================== Trabalhos relacionados
+\begin{frame}{Trabalhos Relacionados: Comparação}
+\vskip 6pt
+\begingroup\nemobodysmall\renewcommand{\arraystretch}{1.02}%
+\begin{tabularx}{\textwidth}{@{\hskip 4pt}>{\raggedright\arraybackslash}p{125\nemopx}>{\raggedright\arraybackslash}p{195\nemopx}>{\raggedright\arraybackslash}p{165\nemopx}>{\raggedright\arraybackslash}X@{}}
+\nemoheader \textbf{\color{nemo-ink}Recurso} & \textbf{\color{nemo-ink}OJS 3.2} & \textbf{\color{nemo-ink}Script de outro periódico da SBC} & \textbf{\color{nemo-ink}\tool} \\
+Mensagens a editores & Respostas a convites & Lista de submissões atribuídas & Cinco eventos de avaliação (R1 a R5) \\\midrule
+Mensagens a revisores & Lembretes que o editor envia manualmente & - & Lembretes e aviso de atraso (R6 a R8) \\\midrule
+Visão das pendências & Filtro de submissões atrasadas & Planilha compartilhada & \en{Dashboard} e resumo com \en{findings} (R9 a R17) \\\midrule
+Histórico armazenado & Registros de cada submissão & - & \en{Snapshots} de cada ciclo \\\midrule
+Curadoria & - & - & Notas, conferências, silenciamento e marcas de em dia \\\bottomrule
+\end{tabularx}
+\endgroup
+\end{frame}
+
+% ======================================================= Considerações finais
+\begin{frame}{Considerações Finais: Conclusão}
+\begin{itemize}
+  \item A ferramenta é externa ao OJS e atende ao objetivo geral do trabalho
+  \begin{itemize}
+    \item As regras identificam eventos e prazos (R1 a R17)
+    \item O Email worker envia notificações a editores e revisores
+    \item O \en{dashboard} e o resumo editorial consolidam as pendências no lugar da planilha
+  \end{itemize}
+  \item Uma das editoras-chefes do JSERD testou e validou a ferramenta
+\end{itemize}
+\vskip 6pt
+\begin{nemocallout}[top=5pt,bottom=5pt]{Contribuição}
+Das soluções comparadas, só a ferramenta lembra os revisores antes dos prazos sem ação do editor, mostra os \en{findings} de todas as submissões em um lugar e guarda os registros da curadoria das editoras-chefes.
+\end{nemocallout}
+\end{frame}
+
+\begin{frame}{Considerações Finais: Limitações}
+\term{de Dados do OJS}
+\begin{itemize}
+  \item A página de participantes identifica os editores só pelo nome. A ferramenta junta duas pessoas com o exato mesmo nome
+  \item O R5 usa o estado da rodada da submissão como sinal de versão revisada. A rodada também sai do estado \en{revisions requested} após um aceite ou uma recusa da submissão. Nesse caso, o R5 notifica o editor sobre uma versão revisada que não existe
+  \item A integração depende dos relatórios, da página de participantes e dos códigos de status da API REST, e nem todos têm interface estável \nemocite{PKP, 2020b}
+\end{itemize}
+\vskip 4pt
+\term{de Projeto}
+\begin{itemize}
+  \item A coleta de hora em hora atrasa a detecção e perde uma mudança que começa e acaba entre dois ciclos
+  \item O Email worker não repete uma tentativa que falhou
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Considerações Finais: Trabalhos Futuros}
+\begin{itemize}
+  \item \term{Medir os efeitos} comparar os tempos de avaliação antes e depois da implantação, com as datas do relatório de avaliações do OJS, para ver se a ferramenta ajuda no processo
+  \item \term{Versões novas do OJS} verificar a integração antes que outro periódico adote a ferramenta, porque os contratos dos relatórios, da API e das páginas de participantes podem mudar
+  \item \term{Nova tentativa de envio} repetir a entrega das mensagens que um erro temporário impediu
+\end{itemize}
+\end{frame}
+
+% ================================================================ Referências
+\begin{frame}{Referências}
+\nemocaption\setlength{\parskip}{4.5pt}\raggedright
+HOHPE, G.; WOOLF, B. \textbf{Idempotent Receiver}. 2026. Disponível em: \url{https://www.enterpriseintegrationpatterns.com/patterns/messaging/IdempotentReceiver.html}. Acesso em: 25 out. 2026.\par
+JSERD. \textbf{About the journal}. 2026. Disponível em: \url{https://journals-sol.sbc.org.br/index.php/jserd/about}. Acesso em: 20 out. 2026.\par
+KELLY, J.; SADEGHIEH, T.; ADELI, K. Peer review in scientific publications: benefits, critiques, \& a survival guide. \textbf{EJIFCC}, v. 25, n. 3, p. 227--243, 2014.\par
+LABIO, W. J.; GARCIA-MOLINA, H. Efficient snapshot differential algorithms for data warehousing. \textit{In}: INTERNATIONAL CONFERENCE ON VERY LARGE DATA BASES, 22., 1996. \textbf{Proceedings} [\ldots]. Morgan Kaufmann, 1996. p. 63--74.\par
+PUBLIC KNOWLEDGE PROJECT (PKP). \textbf{Learning OJS 3.2}: a visual guide to Open Journal Systems. 2020a. Disponível em: \url{https://docs.pkp.sfu.ca/learning-ojs/3.2/en/}. Acesso em: 20 nov. 2026.\par
+\end{frame}
+
+\begin{frame}{Referências}
+\nemocaption\setlength{\parskip}{4.5pt}\raggedright
+PUBLIC KNOWLEDGE PROJECT (PKP). \textbf{PKP Web Application Library}, version 3.2.1-2. 2020b. Código-fonte. Disponível em: \url{https://github.com/pkp/pkp-lib/tree/3_2_1-2}. Acesso em: 20 nov. 2026.\par
+RICHARDSON, C. \textbf{Pattern}: Transactional Outbox. 2026. Disponível em: \url{https://microservices.io/patterns/data/transactional-outbox.html}. Acesso em: 25 out. 2026.\par
+WILLINSKY, J. Open Journal Systems: an example of open source software for journal management and publishing. \textbf{Library Hi Tech}, v. 23, n. 4, p. 504--519, 2005.\par
+\end{frame}
+
+% ============================================================== Agradecimentos
+{\nemobackground{cover-gray}
+\begin{frame}[plain]
+\begin{nemocanvas}
+  \node[anchor=north west,text width=440\nemopx,align=left,inner sep=0pt,text=white] at (48,80)
+    {{\nemoslidetitle Agradecimentos}\par\vskip 22pt
+     {\nemobody
+     À orientadora, Profa. Monalessa Perini Barcellos.\par\vskip 8pt
+     À Patricia D. Costa e Paulo Junior, membros da banca.\par\vskip 8pt
+     À minha família e amigos.
+     }};
+\end{nemocanvas}
+\end{frame}
+}
+
+\end{document}

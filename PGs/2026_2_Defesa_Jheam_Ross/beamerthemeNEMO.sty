@@ -1,0 +1,169 @@
+% Beamer theme from the "NEMO Slides" design system (NEMO, UFES).
+% The tokens come from tokens.json. The canvas is 960x540 px, 16:9.
+% Compile with pdfLaTeX, LuaLaTeX, or XeLaTeX.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemeNEMO}[2026/12/03 NEMO Slides for Beamer]
+
+\RequirePackage{iftex}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{booktabs,tabularx,array}
+
+% ---------------------------------------------------------------- Type
+% The theme uses Arial. With pdfLaTeX, TeX Gyre Heros (a Helvetica clone)
+% replaces it. With LuaLaTeX or XeLaTeX, Arial or Liberation Sans (same
+% metrics as Arial) is used if it is installed.
+\ifPDFTeX
+  \RequirePackage[T1]{fontenc}
+  \RequirePackage{tgheros}
+\else
+  \RequirePackage{fontspec}
+  \IfFontExistsTF{Arial}{\setsansfont{Arial}}{%
+    \IfFontExistsTF{Liberation Sans}{\setsansfont{Liberation Sans}}{%
+      \setsansfont{TeX Gyre Heros}}}
+\fi
+
+% One canvas pixel: Beamer 16:9 page width (453.543 pt) / 960.
+\newlength{\nemopx}
+\setlength{\nemopx}{0.472441pt}
+
+% Type styles (size / line height), from the "type" tokens.
+\newcommand{\nemocovertitle}{\fontsize{29\nemopx}{36\nemopx}\selectfont}
+\newcommand{\nemoslidetitle}{\fontsize{43\nemopx}{48\nemopx}\selectfont}
+\newcommand{\nemobody}{\fontsize{21\nemopx}{30\nemopx}\selectfont}
+\newcommand{\nemobodyemph}{\fontsize{23\nemopx}{32\nemopx}\selectfont\bfseries}
+\newcommand{\nemobodysmall}{\fontsize{19\nemopx}{26\nemopx}\selectfont}
+\newcommand{\nemocovermeta}{\fontsize{15\nemopx}{20\nemopx}\selectfont}
+\newcommand{\nemocaption}{\fontsize{12\nemopx}{16\nemopx}\selectfont}
+% Not a token: a step between body-small and caption, for dense tables.
+\newcommand{\nemotable}{\fontsize{16\nemopx}{21\nemopx}\selectfont}
+
+% ---------------------------------------------------------------- Color
+\definecolor{nemo-surface}{HTML}{FFFFFF}
+\definecolor{nemo-ink}{HTML}{000000}
+\definecolor{nemo-text}{HTML}{606060}
+\definecolor{nemo-brand}{HTML}{ABC738}
+\definecolor{nemo-brand-deep}{HTML}{86A343}
+\definecolor{nemo-brand-dark}{HTML}{55631B}
+\definecolor{nemo-olive}{HTML}{4F6128}
+\definecolor{nemo-mint}{HTML}{D1DFB3}
+\definecolor{nemo-mint-soft}{HTML}{EBF1DD}
+\definecolor{nemo-lime}{HTML}{92D050}
+\definecolor{nemo-teal}{HTML}{4BACC6}
+\definecolor{nemo-rule-gray}{HTML}{E8E8ED}
+\definecolor{nemo-link}{HTML}{809529}
+\definecolor{nemo-dark-gray}{HTML}{595959}
+
+% Slide titles use brand-deep, as in the original theme.
+\colorlet{nemo-title}{nemo-brand-deep}
+
+\setbeamercolor{normal text}{fg=nemo-text,bg=nemo-surface}
+\setbeamercolor{structure}{fg=nemo-brand-deep}
+\setbeamercolor{frametitle}{fg=nemo-title}
+\setbeamercolor{alerted text}{fg=nemo-ink}
+\setbeamercolor{item}{fg=nemo-brand-deep}
+\setbeamercolor{footline}{fg=nemo-brand}
+\hypersetup{colorlinks=true,urlcolor=nemo-brand-dark,linkcolor=.}
+
+% ---------------------------------------------------------------- Layout
+\setbeamersize{text margin left=48\nemopx,text margin right=48\nemopx}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\linespread{1}
+
+% Title box: top at title-top (36 px). The body starts at body-top (108 px).
+% Beamer adds about 22 px below this box, so the box ends at 78 px.
+% Keep titles on one line.
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \vbox to 78\nemopx{%
+    \vskip 36\nemopx
+    \hbox{\parbox[t]{864\nemopx}{\raggedright
+      \nemoslidetitle\color{nemo-title}\strut\insertframetitle}}%
+    \vss}%
+}
+
+% Footer bar (35 px) is part of the background image. Slide number at the
+% bottom right, 9 pt in the theme (12 px), in brand.
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{%
+    \vbox to 35\nemopx{\vfil\hbox to \paperwidth{\hfill
+      {\fontsize{12\nemopx}{14\nemopx}\selectfont\color{nemo-brand}\insertframenumber}%
+      \hskip 48\nemopx}\vfil}}%
+}
+
+% Backgrounds. Default: content slide with the NEMO motif.
+\newcommand{\nemobackground}[1]{%
+  \setbeamertemplate{background}{%
+    \includegraphics[width=\paperwidth,height=\paperheight]{#1}}}
+\nemobackground{content-motif-footer}
+
+% ---------------------------------------------------------------- Body
+% Do not start a frame body with a {...} group: Beamer reads it as the frame
+% subtitle, and this theme does not show subtitles.
+\AtBeginDocument{\hyphenpenalty=10000 \exhyphenpenalty=10000}
+\setbeamerfont{normal text}{size=\nemobody}
+\AtBeginDocument{\nemobody}
+\setbeamerfont{itemize/enumerate body}{size=\nemobody}
+\setbeamerfont{itemize/enumerate subbody}{size=\nemobodysmall}
+\setbeamerfont{itemize/enumerate subsubbody}{size=\nemobodysmall}
+
+% Level 1: filled circle. Level 2: ring. Both in brand-deep.
+\setbeamertemplate{itemize item}{%
+  \raisebox{.22em}{\tikz\fill[nemo-brand-deep] (0,0) circle (2.1pt);}}
+\setbeamertemplate{itemize subitem}{%
+  \raisebox{.22em}{\tikz\draw[nemo-brand-deep,line width=.7pt] (0,0) circle (1.7pt);}}
+\setbeamertemplate{itemize subsubitem}{%
+  \raisebox{.22em}{\tikz\fill[nemo-brand-deep] (0,0) rectangle (2.6pt,2.6pt);}}
+\setbeamertemplate{enumerate item}{\color{nemo-brand-dark}\insertenumlabel.}
+\setbeamertemplate{enumerate subitem}{\color{nemo-brand-dark}\insertsubenumlabel)}
+
+% Space between list items: about space-1 (8 px).
+\newcommand{\nemolistspace}{\setlength{\itemsep}{8\nemopx}\setlength{\parsep}{0pt}}
+\addtobeamertemplate{itemize/enumerate body begin}{}{\nemolistspace}
+\addtobeamertemplate{itemize/enumerate subbody begin}{}{\setlength{\itemsep}{2\nemopx}}
+
+% Defined term: bold term and a colon.
+\newcommand{\term}[1]{\textbf{\color{nemo-ink}#1:}}
+% Term of the paper kept in English.
+\newcommand{\en}[1]{\textit{#1}}
+% Citation at the end of a bullet.
+\newcommand{\nemocite}[1]{{\nemobodysmall(#1)}}
+
+% Highlight block: mint, rounded (radius-callout), centered text in ink,
+% bold label at the top.
+\newtcolorbox{nemocallout}[2][]{%
+  enhanced,colback=nemo-mint,colframe=nemo-mint,boxrule=0pt,
+  arc=17pt,auto outer arc,halign=center,valign=center,
+  left=18pt,right=18pt,top=8pt,bottom=8pt,
+  fontupper=\color{nemo-ink}\nemobody,
+  before upper={\ifx\relax#2\relax\else{\nemobodyemph #2}\par\vskip 4pt\fi},
+  #1}
+
+% Secondary box: mint-soft, straight corners.
+\newtcolorbox{nemobox}[2][]{%
+  enhanced,colback=nemo-mint-soft,colframe=nemo-mint-soft,boxrule=0pt,
+  sharp corners,left=8pt,right=8pt,top=6pt,bottom=6pt,halign=left,
+  fontupper=\color{nemo-text}\nemobodysmall,
+  before upper={\ifx\relax#2\relax\else{\bfseries\color{nemo-olive}#2}\par\vskip 3pt\fi},
+  #1}
+
+% Figure caption.
+\newcommand{\nemofigcaption}[1]{\par\vskip 3pt{\nemocaption\color{nemo-dark-gray}#1}\par}
+
+% Tables: header row in mint, light rules.
+\newcommand{\nemoheader}{\rowcolor{nemo-mint}}
+\newcommand{\nemogroup}[2]{\rowcolor{nemo-mint-soft}\multicolumn{#1}{@{\hskip 4pt}l}{\textit{\color{nemo-olive}#2}}\\}
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\AtBeginDocument{\arrayrulecolor{nemo-rule-gray}}
+
+% Absolute placement in canvas pixels, origin at the top-left corner.
+\tikzset{nemo canvas/.style={x=\nemopx,y=-\nemopx}}
+\newenvironment{nemocanvas}{%
+  \begin{tikzpicture}[remember picture,overlay]
+  \begin{scope}[shift={(current page.north west)},nemo canvas]}{%
+  \end{scope}\end{tikzpicture}}
+
+\endinput
