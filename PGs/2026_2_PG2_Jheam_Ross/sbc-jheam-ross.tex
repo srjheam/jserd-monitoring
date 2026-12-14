@@ -1,0 +1,601 @@
+\documentclass[12pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{sbc-jheam-ross}
+\usepackage{graphicx,url,booktabs,tabularx,tikz,placeins}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\hypersetup{pdftitle={JSERD Monitoring: An External Tool for Editorial Oversight in OJS},pdfauthor={Jheam Storch Ross, Monalessa Perini Barcellos}}
+
+\title{JSERD Monitoring: An External Tool\\for Editorial Oversight in OJS}
+\author{Jheam Storch Ross\inst{1}, Monalessa Perini Barcellos\inst{1}}
+\address{Computer Science Department, Federal University of Espírito Santo\\
+  Vitória, ES, Brazil
+  \email{jheam.ross@edu.ufes.br, monalessa@inf.ufes.br}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The Brazilian Computer Society (SBC) publishes the Journal of Software
+Engineering Research and Development (JSERD), which uses Open Journal Systems
+(OJS) 3.2.1 to manage submissions. This version of OJS gives the chief editors no
+consolidated view of the pending work, which makes it hard to monitor the
+submissions. To support the chief
+editors in this task, and to alert editors and reviewers so that the review
+process moves faster, this work developed the JSERD Monitoring tool.
+The tool collects data from OJS at regular intervals, detects events
+and deadlines, sends email notifications to editors and reviewers, and shows
+the chief editors the submissions that need attention. This paper presents
+the requirements, the architecture, and the features of the tool.
+\end{abstract}
+
+\section{Introduction}
+\label{sec-introduction}
+
+Scientific journals evaluate research results before they publish them.
+Editors coordinate this evaluation. They select the manuscripts that fit the
+journal, send them to reviewers, and monitor the peer review process so that
+it ends in a timely manner \cite{kelly2014peer}.
+
+Open Journal Systems (OJS) is an open source system for the management and
+publication of scholarly journals \cite{willinsky2005ojs}, and it keeps track of
+the work of editors, reviewers, and authors \cite{pkpguia}. These records do
+not remove the need to monitor deadlines and the situations that require an
+editorial action.
+
+The \textit{Journal of Software Engineering Research and Development}
+(JSERD) is an international journal sponsored by the Brazilian Computer
+Society (SBC) and its Special Committee on Software Engineering (CEES)
+\cite{jserd}. JSERD uses OJS 3.2.1, and several roles take part in the work
+from the submission to the publication of an article. The authors submit the
+article. The chief editors make an initial screening and assign the article
+to an associate editor. The associate editor invites reviewers, who evaluate
+the article and recommend its acceptance, its rejection, or changes, and the
+associate editor conducts the review process of the article. A copyeditor
+receives each accepted article and handles it until its publication. The
+chief editors manage the review and the publication of all articles, so they
+need a view of all the submissions of the journal.
+
+The problem that this work addresses is the manual monitoring of the JSERD
+submissions. OJS 3.2 does not give the chief editors a consolidated view of
+the pending work, and its interface does not highlight unanswered invitations
+or other cases that need action. The chief editors therefore monitor all
+submissions in a spreadsheet that they update by hand, with the status, the deadlines, the assignments, and other
+information of each article. This manual follow-up takes much time and
+effort, and it leaves the chief editors less time for strategic actions for
+the journal.
+
+The chief editors also reported that the OJS email messages are not very
+expressive and often go unnoticed by their recipients, which leads to manual
+follow-up. In the JSERD installation, OJS sends no notification about
+deadlines or pending actions, so reviewers and associate editors miss
+deadlines, and the review process takes longer.
+
+The chief editors requested a solution complementary to OJS that sends
+automatic emails to editors and reviewers and helps the chief editors monitor
+the submissions that need attention or action. They listed the situations
+that need a message. Associate editors must know about the answers to
+invitations, the reviews, and the revised versions. Reviewers must receive reminders before
+their deadlines and an overdue notification when a review is late. The chief
+editors must receive, at regular intervals, a list of the submissions that
+need attention, for example submissions without an editor.
+
+Considering the problem that the JSERD chief editors face, the work reported
+here aimed to develop the JSERD Monitoring
+tool,\footnote{Source code: \url{https://github.com/srjheam/jserd-monitoring}.}
+a server program with a web dashboard that runs apart from OJS and supports
+the monitoring of the editorial workflow of JSERD. Every hour by
+default, the tool collects the JSERD data from OJS over HTTP, from the CSV
+files of the OJS report plugins, the OJS REST API, and the stage participant
+pages, with no human action. It compares each collection with the previous one to detect events,
+and it checks the deadlines of the open invitations and reviews. It sends email
+notifications to editors and reviewers, with its own templates and only for
+the events that the chief editors chose. It also shows the pending work of
+each submission in a dashboard, and it sends the chief editors a periodic
+editorial summary by email.
+
+The remainder of this paper is organized as follows: Section~\ref{sec-background} presents peer review and the
+editorial workflow of OJS, Section~\ref{sec-requirements} presents the requirements and the
+architecture of the tool, Section~\ref{sec-features} presents its features,
+Section~\ref{sec-related-work} compares it with related solutions, and
+Section~\ref{sec-final} presents the final considerations.
+
+\section{Peer Review and the OJS Editorial Workflow}
+\label{sec-background}
+
+Peer review is the evaluation of each submitted manuscript before its
+publication, and the scientific community considers it necessary to ensure
+the quality and the reliability of the published texts
+\cite{mueller2006comunicacao}. Peer review involves three roles. The author submits the manuscript and revises it when the
+reviewers suggest changes. The editor checks whether the manuscript fits the
+journal and sends it to reviewers. Each reviewer evaluates the manuscript
+and recommends that the editor accept it, reject it, or ask for
+improvements. Each activity has its own deadline. Editors track who reviews which manuscript and when, so
+they know when a review is late \cite{kelly2014peer}. Peer review therefore
+depends on the monitoring of pending tasks.
+
+Journals use supporting systems to manage their submissions, and OJS is one
+of them. OJS is installed on a server and configured for each journal
+\cite{willinsky2005ojs}. SBC administers the installation that JSERD uses.
+In OJS \cite{pkpguia}, the editorial workflow of a submission has four stages. In the
+\textit{Submission} stage, an editor sends each new submission to review or
+declines it without review (desk decision). In the
+\textit{Review} stage, the peer review happens, together with the revisions
+that the authors make. In the \textit{Copyediting} stage, a copyeditor
+makes formatting improvements to the text of an accepted submission. In the \textit{Production}
+stage, the edited text becomes the published files.
+
+In the \textit{Review} stage, an editor invites one or more reviewers. Each
+invitation has a response due date, and it stays unanswered until the
+reviewer accepts or declines it. A reviewer who accepts also has a review
+due date \cite{pkpworkflow}. When the reviews arrive, the editor accepts the
+submission, declines it, or requests revisions from the authors. A revision
+request states whether the revised version needs a new review, and OJS
+records the round as \textit{revisions requested} or \textit{resubmit for
+review}. After the authors upload a revised version, the editor can start a
+new review round with the same or other reviewers, and the rounds repeat
+until a final decision \cite{pkpguia,pkplib}. A submission can therefore go
+through several rounds, and each round has several reviewer assignments with
+their own responses, deadlines, and status.
+
+\section{JSERD Monitoring Tool's Requirements and Architecture}
+\label{sec-requirements}
+
+This section presents the requirements of the JSERD Monitoring tool, the
+rules that put them into practice, and its architecture. The requirements
+came from the demands of the JSERD chief editors and were elicited in
+meetings with them.
+
+\subsection{Requirements}
+\label{sec-requirements-list}
+
+This subsection presents the users and the requirements of the tool. The
+tool has three kinds of users. The chief editors use the dashboard and
+receive a periodic editorial summary by email. The associate editor of a
+submission and the reviewers receive email notifications. The chief editors
+also receive a notification when a submission has no copyeditor. Associate
+editors and reviewers do not use the dashboard, and they keep working in OJS.
+Table~\ref{tbl-requirements} presents the functional (FR) and
+non-functional (NFR) requirements.
+
+\begin{table}[!t]
+\caption{Requirements of the JSERD Monitoring tool.}
+\label{tbl-requirements}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{1.05cm}X>{\raggedright\arraybackslash}p{2.45cm}@{}}
+\toprule
+ID & Requirement & Dependency \\
+\midrule
+FR01 & The tool must collect the editorial data of the JSERD submissions from OJS at regular intervals. & None \\
+FR02 & The tool must notify the associate editor of answers to invitations, expired invitations, submitted reviews, completed rounds, and revised versions. & FR01, FR06 \\
+FR03 & The tool must remind each reviewer two days before the response and review deadlines, and notify the reviewer when the review deadline passes. & FR01, FR06 \\
+FR04 & The tool must show the chief editors the submissions that need attention and the OJS data behind each case. & FR01 \\
+FR05 & The tool must send the chief editors a periodic editorial summary by email, with the submissions that need attention. & FR04, FR06 \\
+FR06 & The tool must use an email template for each kind of message. & None \\
+FR07 & The tool must let the chief editors write notes, associate submissions with conferences, mute submissions, and mark submissions as up to date. & FR04 \\
+FR08 & The tool must notify the chief editors when a submission in the \textit{Copyediting} stage has no copyeditor. & FR01, FR06 \\
+\midrule
+ID & Requirement & Category \\
+\midrule
+NFR01 & The tool must work with OJS 3.2.1 without any change to OJS or to its data. & Interoperability \\
+NFR02 & The tool must give access to the dashboard only to chief editor accounts. & Security \\
+NFR03 & The tool must not send the same notification twice. & Reliability \\
+NFR04 & The tool must send emails in English and show the dashboard in English and Portuguese. & Usability \\
+NFR05 & The tool must run in containers on a single server. & Portability \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The notifications (FR02, FR03, and FR08) and the support for the chief
+editors (FR04, FR05, and FR07) depend on the data collection (FR01). The
+notifications and the editorial summary use the email templates of FR06. The
+non-functional
+requirements limit how the tool reaches OJS (NFR01), who can use the
+dashboard (NFR02), how the tool sends notifications (NFR03), which languages
+it uses (NFR04), and how it is deployed (NFR05).
+
+\subsection{Monitoring Rules}
+\label{sec-rules}
+
+The chief editors listed the situations that need a message or their
+attention (Section~\ref{sec-introduction}). The OJS data do not state these
+situations directly. For example, OJS stores the response due date of an
+invitation, but nothing in OJS states that the reviewer must receive a
+reminder two days before this date. Each monitoring rule therefore describes
+one situation as a condition on the OJS data, and it states what the tool
+does when the condition holds. Table~\ref{tbl-rules} lists the rules in two
+groups, one for each kind of output.
+
+The rules of the first group produce \emph{notifications}. A notification is
+an email that the tool sends once to each recipient, when an event happens or
+a deadline approaches or passes. An \emph{event} is a change in the OJS data
+between two successive collections, such as the answer to an invitation. The rules of
+the second group produce \emph{findings}. A finding states that a submission
+needs the attention of a chief editor. It stays open while its condition
+holds, and it appears in the editorial summary and in the dashboard, as a
+badge with its name. R16 produces both outputs, and its notification goes to
+the chief editors (FR08).
+
+\begin{table}[!t]
+\caption{Monitoring rules. AE: associate editor.}
+\label{tbl-rules}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{.75cm}X>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+Rule & Condition & Output \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Notifications to associate editors and reviewers (FR02 and FR03)}} \\
+R1 & A reviewer accepts or declines an invitation. & Notification to the AE. \\
+R2 & An invitation has no answer after its response due date. & Notification to the AE. \\
+R3 & A reviewer submits a review. & Notification to the AE. \\
+R4 & All reviews of the round are complete. & Notification to the AE. \\
+R5 & The authors send a revised version, and the latest round leaves the \textit{revisions requested} or \textit{resubmit for review} state. & Notification to the AE. \\
+R6 & An invitation has no answer, and its response due date is two days away or less. & Reminder to the reviewer. \\
+R7 & A review is incomplete, and its due date is two days away or less. & Reminder to the reviewer. \\
+R8 & A review is incomplete on or after its due date. & Overdue notification to the reviewer. \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Findings for the chief editors (FR04 and FR05)}} \\
+R9 & The latest round has fewer than two active reviewers, and not all of its reviews are complete. & Finding \textit{No reviewer}. \\
+R10 & A reviewer accepted the invitation, and the review is incomplete on or after its due date. & Finding \textit{Review overdue}. \\
+R11 & More than seven days after a revision request, the authors did not send the revised version, and no new round started. & Finding \textit{Revision missing}. \\
+R12 & The submission has no associate editor. & Finding \textit{No editor}. \\
+R13 & The latest round has all reviews complete and no later decision. & Finding \textit{No decision}. \\
+R14 & More than seven days after a revision request, the authors sent the revised version, and no new round started. & Finding \textit{Revision received}. \\
+R15 & The submission is in the \textit{Submission} stage and has no desk decision. & Finding \textit{Desk decision pending}. \\
+R16 & An active submission in \textit{Copyediting} has no copyeditor. & Finding \textit{No copyeditor} and a notification to the chief editors. \\
+R17 & An invitation of the latest round is overdue, and the round has fewer than two active reviewers. & Finding \textit{Invitation overdue}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Four rules use criteria of JSERD. The active reviewers of a round are its
+reviewers whose assignments are not declined, cancelled, or overdue for a
+response. JSERD expects two reviews in each round, so R9 and R17 require two
+active reviewers. R11 and R14 wait seven days after a revision
+request. The wait gives the authors time to send the revised version (R11),
+and it gives the associate editor time to act on it (R14).
+
+\subsection{Architecture}
+\label{sec-architecture}
+
+This subsection presents the four design decisions of the JSERD Monitoring tool and
+then its components. First, SBC administers the OJS installation that JSERD
+uses, and the accounts of the chief editors cannot install plugins or create
+roles. The JSERD Monitoring tool therefore runs apart from OJS and only
+reads it (NFR01). Second, no single OJS interface provides all the data
+that the rules need (FR01). The tool reads the article and review reports
+of OJS, which export the data of all submissions in batches. The REST API
+adds, for each submission, the stage and the state of its rounds and
+assignments \cite{pkpapi}. The stage participant page adds the people
+assigned to each stage, such as the copyeditor that R16 checks.
+
+Third, each collection shows only the current state of OJS, and an event is
+a change between two states. The tool therefore detects these changes by
+comparison \cite{labio1996}, a snapshot-based form of Change
+Data Capture, which extracts the changes written to a source system so
+that other systems can consume them. This
+form is query-based: it queries the source again in each collection
+\cite{morling2018logcdc}. In each
+collection, the tool polls OJS, stores a
+\emph{snapshot}, a full copy of the collected state, and compares it with the
+previous snapshot. Each difference becomes an event of the editorial
+workflow, such as the answer to an invitation, and not a plain record that a
+row was inserted, updated, or deleted. It compares only the reviews present in both snapshots, so it
+does not detect deleted or newly appeared reviews. This comparison detects the events of R1, R3, R4, and R5
+(FR02) and the notification of R16 (FR08). The other rules evaluate the
+latest snapshot and the current date. Fourth, the tool records each
+notification before it sends it, so that a repeated detection does not
+produce a second notification (NFR03).
+
+Figure~\ref{fig-architecture} shows the components, the data that they
+exchange, and the external dependencies in dashed boxes. The server is a Go program \cite{golang} that extends PocketBase \cite{pocketbase},
+which provides authentication, an API, and persistence in SQLite
+\cite{sqlite}. Go was chosen because PocketBase is written in it and
+can be used as a Go framework \cite{pocketbase}, so the extensions of the tool
+are written in the same language as PocketBase. PocketBase gives the server
+its database, authentication, and API in the same program. The server works in \emph{cycles}. A cycle is the
+recurring unit of work of the tool, and it runs every hour by default. In a
+cycle, the Collector signs in to OJS with a collection account and reads the
+three sources into a common internal model. The Processor stores the result
+as a snapshot in the Database, compares it with the previous snapshot,
+detects events, and creates the notifications that the rules require. The
+Finding evaluator then reads the latest snapshot, computes the findings of
+each submission, and stores them in the Database. If a query to OJS fails,
+the cycle stops, the dashboard keeps the previous findings, and the next
+cycle queries OJS again.
+
+The other components deliver the results. Email delivery has two parts. The
+Email worker runs every minute, apart from the cycles. It sends the pending
+notifications through an external SMTP server \cite{smtp} and records the
+outcome of each attempt. At the end of a cycle, when its schedule is due,
+the editorial summary also goes out through the SMTP server. The Dashboard
+API serves the Dashboard files and the curation data of FR07. The curation
+data are the notes, conference associations, mutes, and up-to-date marks,
+and they stay apart from the data that each cycle recomputes. The Dashboard is a Next.js application that runs as static
+files \cite{nextestatico} in the browser of the chief editor. Next.js was
+chosen for its static export, which lets the server itself serve the Dashboard files, so the tool needs no
+separate web application server. The Dashboard reaches the
+server over HTTPS through a Caddy reverse proxy \cite{caddy}.
+Caddy was chosen
+for the familiarity of the author with it and because it is common in the Go
+ecosystem, in which it is written. It obtains
+and renews the TLS certificate automatically \cite{caddyhttps}, forwards the
+requests to the server, and blocks public access to the PocketBase
+administration panel. Only chief
+editor accounts sign in to the Dashboard (NFR02).
+
+\begin{figure}[!t]
+\centering
+\begingroup
+\definecolor{srvfill}{RGB}{214,228,250}
+\definecolor{clifill}{RGB}{222,242,220}
+\definecolor{extfill}{RGB}{255,249,204}
+\begin{tikzpicture}[
+  font=\sffamily,
+  every node/.style={align=center},
+  comp/.style={draw=black!65,rounded corners=3pt,text width=3cm,minimum height=1cm,inner sep=2pt,font=\sffamily\footnotesize},
+  srv/.style={comp,fill=srvfill},
+  cli/.style={comp,fill=clifill},
+  ext/.style={comp,fill=extfill,dashed},
+  arr/.style={-{Stealth[length=1.7mm]},draw=black!70,line width=.55pt},
+  biarr/.style={{Stealth[length=1.7mm]}-{Stealth[length=1.7mm]},draw=black!70,line width=.55pt},
+  lbl/.style={font=\sffamily\scriptsize,text=black!75,inner sep=1.5pt},
+  person/.pic={\draw[black!70,line width=.6pt,fill=white] (0,.32) circle (.085);
+    \draw[black!70,line width=.6pt] (0,.235)--(0,-.04) (-.15,.15)--(.15,.15)
+      (0,-.04)--(-.11,-.25) (0,-.04)--(.11,-.25);}]
+  \newcommand{\cmp}[2]{#1\\[-1pt]{\scriptsize\color{black!70}#2}}
+  % Top row: external dependencies and the client.
+  \node[ext] (ojs) at (0,0) {\cmp{JSERD OJS}{reports, REST API, participant pages}};
+  \node[cli] (web) at (5.7,0) {\cmp{Dashboard}{Next.js, in the browser}};
+  \node[ext] (smtp) at (11.4,0) {\cmp{SMTP server}{external email relay}};
+  \pic at (2.85,.04) {person}; \node[lbl,below] at (2.85,-.22) {Chief editor};
+  \pic at (8.55,.04) {person}; \node[lbl,below] at (8.55,-.22) {Email\\recipients};
+  % Server.
+  \node[srv] (collect) at (0,-1.8) {\cmp{Collector}{three OJS sources}};
+  \node[srv] (api) at (5.7,-1.8) {\cmp{Dashboard API}{files and curation data}};
+  \node[srv] (mail) at (11.4,-1.8) {\cmp{Email delivery}{Email worker, editorial summary}};
+  \node[srv] (process) at (0,-3.45) {\cmp{Processor}{snapshot comparison}};
+  \node[srv] (db) at (5.7,-3.45) {\cmp{Database}{PocketBase and SQLite}};
+  \node[srv] (find) at (11.4,-3.45) {\cmp{Finding evaluator}{rules R9 to R17}};
+  \begin{scope}[on background layer]
+    \node[fit=(collect)(process)(find)(mail),inner sep=.22cm,draw=black!45,fill=black!3,rounded corners=4pt,
+      label={[font=\sffamily\footnotesize\bfseries,text=black!75,inner sep=2pt]below:Server: Go and PocketBase}] {};
+  \end{scope}
+  % Data flows.
+  \draw[arr] (3.15,.04) -- (web.west);
+  \draw[arr] (smtp.west) -- (8.85,.04);
+  \draw[arr] (ojs) -- node[lbl,right,pos=.25]{OJS data} (collect);
+  \draw[arr] (collect) -- node[lbl,right]{internal model} (process);
+  \draw[biarr] (process) -- node[lbl,below]{snapshots, events,\\notifications} (db);
+  \draw[biarr] (db) -- node[lbl,below]{snapshot, findings} (find);
+  \draw[biarr] (api) -- node[lbl,left]{findings, curation data} (db);
+  \draw[biarr] (db.north east) -- node[lbl,above,sloped]{emails, findings} (mail.south west);
+  \draw[arr] (mail) -- node[lbl,right,pos=.75]{emails} (smtp);
+  \draw[biarr] (web) -- node[lbl,right,pos=.25]{HTTPS, Caddy} (api);
+\end{tikzpicture}
+\endgroup
+\caption{Architecture of the JSERD Monitoring tool. Source: the authors.}
+\label{fig-architecture}
+\end{figure}
+
+Two mechanisms implement the fourth design decision and prevent duplicate
+notifications (NFR03). The first mechanism applies the idea of the \textit{Idempotent
+Consumer} pattern \cite{idemconsumer,idemreceiver}: the idempotency key of an
+event is the message identifier. Each event receives an
+idempotency key computed from its type, its entity, and its occurrence, which
+for a deadline includes the deadline itself. Unique indexes in the Database
+cover the event keys and the notifications, notification targets, and email records
+derived from each event, so a cycle that runs again on unchanged data creates
+no duplicate event, rule notification, or email. The notification of R16 is the
+exception to the key: its occurrence is the time of the cycle, and the
+comparison with the previous snapshot prevents the duplicate. Second, a transaction creates the notification and
+one email record per recipient before any SMTP communication, as in the
+\textit{Transactional Outbox} pattern \cite{outbox}. The data model behind
+these mechanisms, together with the state machines of the cycle and of the review, the use
+case diagram, the design structure matrix (DSM), and the mapping of the OJS
+data to the internal model are available as supplementary material at
+\url{https://github.com/srjheam/jserd-monitoring/tree/master/docs/supplementary}.
+
+\section{JSERD Monitoring Tool's Features}
+\label{sec-features}
+
+This section presents what the users do with the JSERD Monitoring tool, step by
+step. It follows a fictitious submission as a running example. The submission is in its second review
+round. Reviewer~A accepted the invitation and submitted a review. Reviewer~B
+has an unanswered invitation, and its response due date is two days away.
+
+On this day, the tool sends Reviewer~B a reminder (R6), which
+Figure~\ref{fig-emails}(a) shows. The reminder states the deadline and links
+to the submission in OJS. Two days later, the due date passes without an
+answer, and the tool notifies the associate editor (R2). The round now has
+only one active reviewer, Reviewer~A, so the tool opens two findings for the
+chief editors (R9 and R17). The rest of this section shows the submission at this point. In
+the figures, Reviewer~B is Bruno Martins, and the associate editor is João
+Santos.
+
+\begin{figure}[!t]
+\centering
+\begin{minipage}[t]{.49\linewidth}\centering
+\fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax]{fig-email-reminder.png}}\\[2pt]
+(a) Reminder to a reviewer (R6)
+\end{minipage}\hfill
+\begin{minipage}[t]{.49\linewidth}\centering
+\fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax]{fig-email-summary.png}}\\[2pt]
+(b) Editorial summary
+\end{minipage}
+\caption{Emails of the JSERD Monitoring tool, with fictitious data. Source: the authors.}
+\label{fig-emails}
+\end{figure}
+
+A chief editor signs in to the dashboard, which takes the place of the
+spreadsheet of Section~\ref{sec-introduction}, and sees the work list on
+the left of Figure~\ref{fig-dashboard}. The work list is the queue of the
+submissions that need attention. Each row shows
+the submission ID, the editors, the title, a badge for each finding, and the
+days since the last activity in OJS, or the days past the deadline of the
+most severe finding. Buttons on each row add a note and mark
+the submission up to date. In the running example, the row shows the
+badges \textit{No reviewer} (R9) and \textit{Invitation overdue} (R17).
+A search field filters the list by ID, title, or editor.
+
+\begin{figure}[!t]
+\centering
+\fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax]{fig-dashboard.png}}
+\caption{Work list and detail view. All data are
+fictitious. Source: the authors.}
+\label{fig-dashboard}
+\end{figure}
+
+When the chief editor selects the submission, its detail view opens on
+the right of Figure~\ref{fig-dashboard}. The submission ID at the top links
+to the submission in OJS, where the chief editor can act. Below the title,
+the detail view lists the findings with longer names, such as \textit{No
+reviewer assigned} for R9, and the deadline of each finding that has one.
+The section \textit{Activity} lists the notifications that the tool sent,
+with their recipients and delivery status, and the notes of the chief
+editors. In the running example, the activity shows the reminder to
+Reviewer~B and the notification to the associate editor. Below the activity,
+the section \textit{Curation} has the conference of the submission and the
+option to mute it, and the section \textit{OJS evidence} shows the OJS data of the
+submission, such as its status, its reviews, and its decisions.
+
+The chief editor then records the follow-up. A note in the activity can
+state, for example, that the chief editor asked the associate editor to
+invite another reviewer. With \textit{Mark up to date}, the chief editor
+moves the submission to the \textit{Up to date} queue. A menu next to the
+button also sets a return date in one week, two weeks, or one month.
+The mark ends at the return date, if any, or when the finding kinds of the
+submission change.
+
+Links below the work list open the \textit{Muted}, \textit{Up to date}, and
+\textit{Archived} queues. The \textit{Up to date} queue has the
+submissions without findings and the submissions that a chief editor
+marked up to date. The \textit{Archived} queue has the submissions in
+a final OJS state and the submissions in \textit{Copyediting} with a
+copyeditor. Each submission is in exactly one of the four queues, including
+the work list.
+
+Some JSERD submissions come from conferences, and the editors of each
+conference follow their progress. OJS does not record this link. In the
+section \textit{Curation}, the chief editor can associate such a submission
+with its conference. The association mutes the submission and moves it to
+the \textit{Muted} queue, so its findings no longer bring it to the work
+list. The option \textit{Mute this submission} mutes a submission without a
+conference.
+
+By default, every Monday the chief editors also receive the editorial
+summary, and no other user receives it. Figure~\ref{fig-emails}(b) shows
+the summary of the Monday before the running example, so the submission of
+the example is not in it. The summary lists each submission with open
+findings and a link to OJS. For each finding, it gives a description, the
+suggested owner, the contact, and the deadline, if there is one. Muted submissions and submissions marked up to
+date stay out of the summary, but editors and reviewers still receive their
+notifications.
+
+\section{Related Work}
+\label{sec-related-work}
+
+This section compares the JSERD Monitoring tool with other solutions that
+monitor submissions in OJS. This work found no published solution similar to
+the tool. The comparison therefore uses the features of OJS 3.2 and an
+analogous solution, a script that the editors of another SBC journal
+developed. This journal also uses OJS.
+
+OJS 3.2 has a filter of overdue submissions \cite{pkpguia}, and its editors
+can send reminders to reviewers by hand, but its interface does not
+gather in one place the cases that need an action. OJS also emails the associate editor when a
+reviewer accepts or declines an invitation \cite{pkplib}. The JSERD Monitoring
+tool sends this notification too (R1), with its own template, because the
+OJS messages often go unnoticed by their recipients, according to the chief
+editors.
+
+The script of the other SBC journal is a Python
+program\footnote{Information from the editors of that journal. The script is
+not public.} that signs in to OJS, downloads the
+article report, and keeps the submissions in review with the latest editor
+decision of each one. The script writes these data to a shared spreadsheet
+and emails each editor the list of the submissions assigned to that editor.
+It runs on demand, keeps no history between runs, applies no deadline rule,
+and sends nothing to reviewers. Table~\ref{tbl-related} summarizes the
+comparison.
+
+\begin{table}[!htb]
+\caption{Comparison of the solutions. --: not applicable.}
+\label{tbl-related}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}*{2}{>{\raggedright\arraybackslash}p{3.2cm}}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Feature & OJS 3.2 & Script of another SBC journal & JSERD Monitoring tool \\
+\midrule
+Messages to editors & Answers to invitations & List of assigned submissions & Five review events (R1 to R5) \\
+Messages to reviewers & Reminders that the editor sends by hand & None & Reminders and an overdue notification (R6 to R8) \\
+View of pending work & Filter of overdue submissions & Shared spreadsheet & Dashboard and summary with findings (R9 to R17) \\
+Stored history & Records of each submission & None & Snapshots of each cycle \\
+Curation & None & None & Notes, conferences, muting, and up-to-date marks \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Of the compared solutions, only the JSERD Monitoring tool reminds reviewers
+before their deadlines without an action of the editor, shows the findings
+of all submissions in one place, and keeps the curation records of the chief
+editors.
+
+\FloatBarrier
+\section{Final Considerations}
+\label{sec-final}
+
+The JSERD chief editors monitor the submissions in a spreadsheet, and the
+OJS messages often go unnoticed by their recipients. This paper presented
+the requirements, the monitoring rules, the
+architecture, and the features of the JSERD Monitoring tool, which is
+external to OJS and supports the chief editors of JSERD in the monitoring of submissions.
+The tool meets the general objective of the work
+(Section~\ref{sec-introduction}). Its rules identify events and deadlines
+(R1 to R17), and the Email worker sends notifications to editors and
+reviewers. The dashboard and the editorial summary consolidate the pending
+work for the chief editors in place of the spreadsheet. One of the JSERD chief editors tested and validated
+the tool. This work did not measure the effects of the tool.
+
+Some limitations come from the OJS data. The participant page identifies
+editors only by name, and the tool matches editors across the sources by
+name, so it merges two people with the same name. R5 uses the state of the
+review round as a sign of a revised version. The round also leaves the
+revisions-requested state after an accept or a decline decision, so R5 can
+notify an editor about a revision that does not exist. The integration also
+depends on the article and review reports, the stage participant page, and
+the fields and status codes of the REST API \cite{pkplib}, as the mapping in
+the supplementary material shows. A change of OJS version can break it. PKP
+documents the REST API separately for each version \cite{ojsrestapi}. In the authors'
+observation, the CSV columns of the reports have no documentation, so a new
+version can also change them without notice. Other
+limitations come from the design. The hourly collection delays the detection
+of changes and misses a change that starts and ends between two cycles. The
+Email worker does not retry a failed attempt. Some actions of the person who
+operates the tool have no screen in the dashboard: a manual collection is a
+request through the PocketBase API with the administrator account, and the
+configuration of OJS access, SMTP, and schedules is in environment
+variables.
+
+Future work can measure the effects of the tool and address some of these
+limitations. First, a comparison of review times before and after the
+deployment, with the dates of the OJS review report, can show whether the
+notifications make reviews arrive sooner. Second, a check of the integration
+against later versions of OJS is necessary before another journal adopts
+the tool, because the OJS reports, API, and participant pages can change.
+Third, a retry policy can deliver the messages that a
+temporary SMTP error stops. Fourth, a manual mapping of editor identities,
+kept by the chief editors, can separate two editors with the same name.
+Fifth, screens in the dashboard for the manual collection and the
+configuration can let a person without access to the server operate the
+tool.
+
+\bibliographystyle{sbc}
+\bibliography{sbc-jheam-ross}
+\end{document}
